@@ -31,12 +31,12 @@ class RecipeFilter(django_filters.FilterSet):
             recipe=OuterRef('pk'),
         )
         queryset = queryset.annotate(
-            user_favorited=Exists(favorites),
+            is_favorited=Exists(favorites),
         )
         if value == 1:
-            return queryset.filter(user_favorited=True)
+            return queryset.filter(is_favorited=True)
         if value == 0:
-            return queryset.filter(user_favorited=False)
+            return queryset.filter(is_favorited=False)
         return queryset
 
     def filter_is_in_shopping_cart(self, queryset, name, value):
@@ -49,10 +49,10 @@ class RecipeFilter(django_filters.FilterSet):
             recipe=OuterRef('pk'),
         )
         queryset = queryset.annotate(
-            user_in_shopping_cart=Exists(shopping_cart),
+            is_in_shopping_cart=Exists(shopping_cart),
         )
         if value == 1:
-            return queryset.filter(user_in_shopping_cart=True)
+            return queryset.filter(is_in_shopping_cart=True)
         if value == 0:
-            return queryset.filter(user_in_shopping_cart=False)
+            return queryset.filter(is_in_shopping_cart=False)
         return queryset
