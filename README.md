@@ -102,4 +102,4 @@ docker compose exec backend python manage.py createsuperuser
 
 ## Администратор
 
-Email администратора: zagaynova.ma@yandex.ru
+Email администратора: zagaynova.mm@yandex.ru
