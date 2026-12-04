@@ -2,17 +2,19 @@ from drf_extra_fields.fields import Base64ImageField
 from djoser.serializers import UserCreateSerializer, UserSerializer
 from rest_framework import serializers
 
-from .models import User
+from .models import Follow, User
 
 
 class CustomUserCreateSerializer(UserCreateSerializer):
     first_name = serializers.CharField(
         required=True,
         allow_blank=False,
+        max_length=150,
     )
     last_name = serializers.CharField(
         required=True,
         allow_blank=False,
+        max_length=150,
     )
 
     class Meta(UserCreateSerializer.Meta):
@@ -43,8 +45,6 @@ class CustomUserSerializer(UserSerializer):
         )
 
     def get_is_subscribed(self, obj):
-        from .models import Follow
-
         request = self.context.get('request')
         if not request or not request.user.is_authenticated:
             return False
@@ -56,8 +56,15 @@ class CustomUserSerializer(UserSerializer):
 
 
 class AvatarSerializer(serializers.ModelSerializer):
-    avatar = Base64ImageField()
+    avatar = Base64ImageField(allow_null=True)
 
     class Meta:
         model = User
         fields = ('avatar',)
+
+    def validate_avatar(self, value):
+        if value is None:
+            raise serializers.ValidationError(
+                'Аватар не может быть пустым.'
+            )
+        return value

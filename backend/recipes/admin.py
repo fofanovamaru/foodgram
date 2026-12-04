@@ -28,7 +28,10 @@ class RecipeIngredientInline(admin.TabularInline):
     model = RecipeIngredient
     extra = 1
     min_num = 1
-    validate_min = True
+
+    def get_formset(self, request, obj=None, **kwargs):
+        kwargs['validate_min'] = True
+        return super().get_formset(request, obj, **kwargs)
 
 
 @admin.register(Recipe)

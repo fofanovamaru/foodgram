@@ -1,7 +1,17 @@
 import django_filters
-from django.db.models import Exists, OuterRef
 
-from .models import Favorite, Recipe, ShoppingCart, Tag
+from .models import Ingredient, Recipe, Tag
+
+
+class IngredientFilter(django_filters.FilterSet):
+    name = django_filters.CharFilter(
+        field_name='name',
+        lookup_expr='icontains',
+    )
+
+    class Meta:
+        model = Ingredient
+        fields = ('name',)
 
 
 class RecipeFilter(django_filters.FilterSet):
@@ -10,10 +20,14 @@ class RecipeFilter(django_filters.FilterSet):
         to_field_name='slug',
         queryset=Tag.objects.all(),
     )
-    is_favorited = django_filters.NumberFilter(
+    is_favorited = django_filters.TypedChoiceFilter(
+        choices=((0, 'Нет'), (1, 'Да')),
+        coerce=int,
         method='filter_is_favorited',
     )
-    is_in_shopping_cart = django_filters.NumberFilter(
+    is_in_shopping_cart = django_filters.TypedChoiceFilter(
+        choices=((0, 'Нет'), (1, 'Да')),
+        coerce=int,
         method='filter_is_in_shopping_cart',
     )
 
@@ -22,37 +36,7 @@ class RecipeFilter(django_filters.FilterSet):
         fields = ('author',)
 
     def filter_is_favorited(self, queryset, name, value):
-        user = self.request.user
-        if not user.is_authenticated:
-            return queryset.none() if value == 1 else queryset
-
-        favorites = Favorite.objects.filter(
-            user=user,
-            recipe=OuterRef('pk'),
-        )
-        queryset = queryset.annotate(
-            is_favorited=Exists(favorites),
-        )
-        if value == 1:
-            return queryset.filter(is_favorited=True)
-        if value == 0:
-            return queryset.filter(is_favorited=False)
-        return queryset
+        return queryset.filter(is_favorited=bool(value))
 
     def filter_is_in_shopping_cart(self, queryset, name, value):
-        user = self.request.user
-        if not user.is_authenticated:
-            return queryset.none() if value == 1 else queryset
-
-        shopping_cart = ShoppingCart.objects.filter(
-            user=user,
-            recipe=OuterRef('pk'),
-        )
-        queryset = queryset.annotate(
-            is_in_shopping_cart=Exists(shopping_cart),
-        )
-        if value == 1:
-            return queryset.filter(is_in_shopping_cart=True)
-        if value == 0:
-            return queryset.filter(is_in_shopping_cart=False)
-        return queryset
+        return queryset.filter(is_in_shopping_cart=bool(value))

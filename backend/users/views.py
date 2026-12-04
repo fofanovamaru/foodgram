@@ -1,9 +1,10 @@
 from django.shortcuts import get_object_or_404
+from djoser.permissions import CurrentUserOrAdmin
 from djoser.views import UserViewSet
 from rest_framework import status
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 
 from .models import Follow, User
@@ -20,6 +21,29 @@ from .subscription_serializers import (
 class CustomUserViewSet(UserViewSet):
     queryset = User.objects.all()
     serializer_class = CustomUserSerializer
+
+    def get_permissions(self):
+        if self.action in ('list', 'retrieve', 'create'):
+            permission_classes = (AllowAny,)
+        elif self.action in (
+            'me',
+            'subscriptions',
+            'subscribe',
+            'unsubscribe',
+            'avatar',
+            'delete_avatar',
+        ):
+            permission_classes = (IsAuthenticated,)
+        elif self.action in (
+            'update',
+            'partial_update',
+            'destroy',
+        ):
+            permission_classes = (CurrentUserOrAdmin,)
+        else:
+            return super().get_permissions()
+
+        return [permission() for permission in permission_classes]
 
     @action(
         detail=False,

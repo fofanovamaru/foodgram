@@ -1,7 +1,14 @@
-from django.db.models import Sum
+from django.db.models import (
+    BooleanField,
+    Exists,
+    OuterRef,
+    Sum,
+    Value,
+)
 from django.shortcuts import get_object_or_404, redirect
+from django.urls import reverse
 from django_filters.rest_framework import DjangoFilterBackend
-from rest_framework import filters, status, viewsets
+from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import (
@@ -11,7 +18,7 @@ from rest_framework.permissions import (
 )
 from rest_framework.response import Response
 
-from .filters import RecipeFilter
+from .filters import IngredientFilter, RecipeFilter
 from .models import (
     Favorite,
     Ingredient,
@@ -31,10 +38,6 @@ from .serializers import (
 from .utils import create_shopping_cart_file
 
 
-class IngredientSearchFilter(filters.SearchFilter):
-    search_param = 'name'
-
-
 class TagViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = Tag.objects.all()
     serializer_class = TagSerializer
@@ -47,16 +50,18 @@ class IngredientViewSet(viewsets.ReadOnlyModelViewSet):
     serializer_class = IngredientSerializer
     permission_classes = (AllowAny,)
     pagination_class = None
-    filter_backends = (IngredientSearchFilter,)
-    search_fields = ('^name',)
+    filter_backends = (DjangoFilterBackend,)
+    filterset_class = IngredientFilter
 
 
 class RecipeViewSet(viewsets.ModelViewSet):
-    queryset = Recipe.objects.select_related(
-        'author',
-    ).prefetch_related(
-        'tags',
-        'recipe_ingredients__ingredient',
+    http_method_names = (
+        'get',
+        'post',
+        'patch',
+        'delete',
+        'head',
+        'options',
     )
     permission_classes = (
         IsAuthenticatedOrReadOnly,
@@ -65,10 +70,61 @@ class RecipeViewSet(viewsets.ModelViewSet):
     filter_backends = (DjangoFilterBackend,)
     filterset_class = RecipeFilter
 
+    def get_queryset(self):
+        queryset = Recipe.objects.select_related(
+            'author',
+        ).prefetch_related(
+            'tags',
+            'recipe_ingredients__ingredient',
+        )
+
+        user = self.request.user
+
+        if user.is_authenticated:
+            queryset = queryset.annotate(
+                is_favorited=Exists(
+                    Favorite.objects.filter(
+                        recipe=OuterRef('pk'),
+                        user=user,
+                    )
+                ),
+                is_in_shopping_cart=Exists(
+                    ShoppingCart.objects.filter(
+                        recipe=OuterRef('pk'),
+                        user=user,
+                    )
+                ),
+            )
+        else:
+            queryset = queryset.annotate(
+                is_favorited=Value(
+                    False,
+                    output_field=BooleanField(),
+                ),
+                is_in_shopping_cart=Value(
+                    False,
+                    output_field=BooleanField(),
+                ),
+            )
+
+        return queryset
+
     def get_serializer_class(self):
         if self.action in ('create', 'update', 'partial_update'):
             return RecipeWriteSerializer
         return RecipeReadSerializer
+
+    def perform_create(self, serializer):
+        serializer.save()
+        serializer.instance = self.get_queryset().get(
+            pk=serializer.instance.pk,
+        )
+
+    def perform_update(self, serializer):
+        serializer.save()
+        serializer.instance = self.get_queryset().get(
+            pk=serializer.instance.pk,
+        )
 
     def _change_user_recipe_relation(self, request, model):
         recipe = self.get_object()
@@ -146,10 +202,12 @@ class RecipeViewSet(viewsets.ModelViewSet):
     )
     def get_link(self, request, pk=None):
         recipe = self.get_object()
+        short_link = reverse(
+            'short-link',
+            args=(recipe.id,),
+        )
         return Response({
-            'short-link': request.build_absolute_uri(
-                f'/s/{recipe.id}/'
-            )
+            'short-link': request.build_absolute_uri(short_link)
         })
 
     @action(

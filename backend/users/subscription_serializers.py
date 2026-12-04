@@ -1,6 +1,7 @@
 from rest_framework import serializers
 
 from recipes.models import Recipe
+from recipes.serializers import RecipeShortSerializer
 
 from .models import Follow
 from .serializers import CustomUserSerializer
@@ -30,12 +31,6 @@ class SubscribeSerializer(serializers.ModelSerializer):
         return following
 
 
-class SubscriptionRecipeSerializer(serializers.ModelSerializer):
-    class Meta:
-        model = Recipe
-        fields = ('id', 'name', 'image', 'cooking_time')
-
-
 class SubscriptionSerializer(CustomUserSerializer):
     recipes = serializers.SerializerMethodField()
     recipes_count = serializers.IntegerField(
@@ -63,7 +58,7 @@ class SubscriptionSerializer(CustomUserSerializer):
         if limit and limit.isdigit():
             recipes = recipes[:int(limit)]
 
-        return SubscriptionRecipeSerializer(
+        return RecipeShortSerializer(
             recipes,
             many=True,
             context=self.context,

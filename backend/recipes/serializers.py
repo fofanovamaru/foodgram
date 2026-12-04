@@ -85,7 +85,7 @@ class RecipeWriteSerializer(serializers.ModelSerializer):
         queryset=Tag.objects.all(),
         many=True,
     )
-    image = Base64ImageField()
+    image = Base64ImageField(allow_null=True)
 
     class Meta:
         model = Recipe
@@ -97,6 +97,30 @@ class RecipeWriteSerializer(serializers.ModelSerializer):
             'text',
             'cooking_time',
         )
+
+    def validate(self, attrs):
+        errors = {}
+
+        if self.partial:
+            required_fields = (
+                'ingredients',
+                'tags',
+                'name',
+                'text',
+                'cooking_time',
+            )
+
+            for field in required_fields:
+                if field not in attrs:
+                    errors[field] = 'Это поле обязательно.'
+
+        if 'image' in attrs and attrs['image'] is None:
+            errors['image'] = 'Изображение обязательно.'
+
+        if errors:
+            raise serializers.ValidationError(errors)
+
+        return attrs
 
     def validate_ingredients(self, value):
         if not value:
