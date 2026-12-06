@@ -1,5 +1,8 @@
+
 from django.db import transaction
+
 from rest_framework import serializers
+
 from drf_extra_fields.fields import Base64ImageField
 
 from users.serializers import CustomUserSerializer
@@ -78,6 +81,18 @@ class RecipeIngredientWriteSerializer(serializers.Serializer):
         max_value=MAX_INGREDIENT_AMOUNT,
     )
 
+    def validate(self, attrs):
+        errors = {}
+
+        for field in ('id', 'amount'):
+            if field not in attrs:
+                errors[field] = 'Это поле обязательно.'
+
+        if errors:
+            raise serializers.ValidationError(errors)
+
+        return attrs
+
 
 class RecipeWriteSerializer(serializers.ModelSerializer):
     ingredients = RecipeIngredientWriteSerializer(many=True)
@@ -129,10 +144,12 @@ class RecipeWriteSerializer(serializers.ModelSerializer):
             )
 
         ingredient_ids = [item['id'].id for item in value]
+
         if len(ingredient_ids) != len(set(ingredient_ids)):
             raise serializers.ValidationError(
                 'Ингредиенты не должны повторяться.'
             )
+
         return value
 
     def validate_tags(self, value):
@@ -145,6 +162,7 @@ class RecipeWriteSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError(
                 'Теги не должны повторяться.'
             )
+
         return value
 
     @staticmethod
