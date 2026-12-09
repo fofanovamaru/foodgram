@@ -1,7 +1,9 @@
+
 services:
   db:
     image: postgres:16
     container_name: foodgram-db
+    restart: unless-stopped
     env_file:
       - .env
     volumes:
@@ -15,6 +17,7 @@ services:
   backend:
     image: fofanovamaru/foodgram_backend:latest
     container_name: foodgram-back
+    restart: unless-stopped
     env_file:
       - .env
     environment:
@@ -39,6 +42,7 @@ services:
   nginx:
     image: nginx:1.25.4-alpine
     container_name: foodgram-proxy
+    restart: unless-stopped
     ports:
       - "80:80"
     volumes:
